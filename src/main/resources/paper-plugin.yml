@@ -1,5 +1,5 @@
 name: EnthusiaKOTH
-version: '0.2.0'
+version: '0.3.0-SNAPSHOT'
 main: net.badgersmc.ek.EnthusiaKothPlugin
 api-version: '1.21'
 authors: [BadgersMC]
@@ -7,6 +7,22 @@ description: Modular KOTH framework for Enthusia, powered by Nexus.
 
 dependencies:
   server:
+    osNewbie:
+      load: BEFORE
+      required: false
+      join-classpath: false
+    EnthusiaAdvancements:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    EnthusiaLoreItems:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    EnthusiaTags:
+      load: OMIT
+      required: false
+      join-classpath: true
     LumaGuilds:
       load: BEFORE
       required: true
@@ -33,8 +49,6 @@ permissions:
     description: Standard player KOTH permissions
     children:
       enthusiakoth.command: true
-      enthusiakoth.start.basic: true
-      enthusiakoth.flare.use: true
   enthusiakoth.admin:
     default: op
     description: Administrative KOTH commands and maintenance
@@ -47,7 +61,7 @@ permissions:
       enthusiakoth.test.join: true
       enthusiakoth.protection.bypass: true
   enthusiakoth.start.basic:
-    default: true
+    default: op
     description: Start a player-paid KOTH at the basic configured cost
   enthusiakoth.start.advanced:
     default: op
@@ -55,8 +69,8 @@ permissions:
     children:
       enthusiakoth.start.basic: true
   enthusiakoth.flare.use:
-    default: true
-    description: Use KOTH flare items
+    default: op
+    description: Use KOTH flare items (also requires a manual start tier)
   enthusiakoth.privatetest:
     default: op
     description: Legacy private-test management permission

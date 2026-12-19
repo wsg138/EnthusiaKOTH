@@ -51,6 +51,8 @@ class MovingPathTest {
         assertEquals(5.0, event.scores[team])
         assertEquals(team, event.currentController)
         assertEquals(0.5f, KothService.displayProgress(event, Instant.EPOCH.plusSeconds(150)))
+        assertEquals(1f / 300, KothService.displayProgress(event, event.endsAt.minusMillis(100)))
+        assertEquals(0f, KothService.displayProgress(event, event.endsAt))
         KothService.applyMovingScore(event, listOf(team, TeamId(TeamMode.SOLO, UUID.randomUUID())))
         assertNull(event.currentController)
         assertEquals(5.0, event.scores[team])

@@ -1,0 +1,10 @@
+# Review-only OPT-IN overlay. Merge these keys into existing schedule.weekly; do not replace it.
+# Keep the existing blitz-from, verified arena roster [koth2] and configured 13:00 ET slot.
+# Keep schedule.blitz.round-seconds: 300 and break-seconds: 10.
+schedule:
+  weekly:
+    blitz-rotation-from: '2026-12-19'
+    blitz-rotation:
+      friday: [GUILD_CONTROL, SOLO_HOLD, GUILD_PRESENCE, SOLO_PRESENCE]
+      saturday: [SOLO_HOLD, GUILD_CONTROL, SOLO_PRESENCE, GUILD_PRESENCE]
+      sunday: [GUILD_CONTROL, GUILD_CONTROL, GUILD_CONTROL, GUILD_CONTROL]

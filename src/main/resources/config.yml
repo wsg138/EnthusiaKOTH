@@ -1,4 +1,128 @@
-config-version: 7
+config-version: 8
+
+# Public Capture and Conquest hills use Solo Capture and Guild Conquest when enabled.
+# Overrides presence scoring on those hills.
+team-objectives:
+  enabled: false
+
+# One point per second for each player (solo) or represented guild (guild).
+# Tied leaders get 90s to hold alone for 10s. Blitz always ends within its slot.
+presence-scoring:
+  enabled: true
+
+# All public families. Preserves outright wins; ties get one 90s overtime, then an
+# objective decision. Blitz judges in its fixed slot. No arbitrary or unearned awards.
+# This supersedes conquest-overtime when enabled. Both switches freeze on activation.
+match-resolution:
+  enabled: false
+
+# Public Conquest only, excluding fixed-length Blitz rounds. Frozen when a match activates.
+# Tied leaders (or any eligible side at 0-0) have 90s to hold alone for 10 consecutive seconds.
+# No winner or payout on timeout. Normal participation and reward protection still apply.
+conquest-overtime:
+  enabled: false
+
+# Disabled until TEST acceptance. Enabling requires the alliance-capable LumaGuilds API.
+reward-protection:
+  enabled: false
+  # False lets a team that held the point unopposed still win and get its rewards,
+  # and the win also counts for progression. True withholds unopposed wins.
+  require-opposition: true
+  # Permit ordinary wins and payouts without opposition in regular KOTH and Blitz.
+  # Blitz Pioneer and rival-based cosmetic challenges still require qualifying opposition.
+  allow-unopposed-standard-wins: false
+  minimum-opposition-seconds: 30
+  minimum-account-age-days: 7
+  minimum-playtime-minutes: 120
+  # Total executions of recipient-expanded commands per event, across all reward rows.
+  maximum-recipient-commands: 1
+  repeated-opponent-window-hours: 24
+  # Zero disables the repeated-opponent limit only.
+  maximum-repeated-wins: 2
+
+# MaceGuard enforces the current rotation inside its configured warzone regions.
+# KOTH adds no competing item/cooldown policy when this is true.
+combat:
+  follow-warzone-rotation: true
+
+# Limits are opt-in. Teams are accounts/guilds, not verified unique humans.
+fairness:
+  contributor-minimum-percent: 10.0
+  starter-cooldown-seconds: 0
+  minimum-online-teams: 0
+  minimum-participating-teams: 0
+
+# Capture updates/displays are restricted to these WorldGuard regions in the event world.
+# Start and winner announcements remain global (respecting the notification opt-out).
+notifications:
+  capture-regions: [spawn, warzone, market]
+
+# Capture and victory cues play only to the configured capture-region audience.
+# An empty sound disables that cue. Volume: 0-1; pitch: 0.5-2.
+sounds:
+  enabled: true
+  control-cooldown-seconds: 5
+  # Softer capture-start chime. Notes use server ticks (20 ticks = 1 second).
+  capture:
+    sound: 'minecraft:block.note_block.pling'
+    volume: 0.19
+    pitch: 0.95
+    delay-ticks: 0
+  capture-accent:
+    sound: 'minecraft:block.note_block.pling'
+    volume: 0.20
+    pitch: 1.12
+    delay-ticks: 4
+  capture-accent-2:
+    sound: 'minecraft:block.amethyst_block.chime'
+    volume: 0.07
+    pitch: 1.0
+    delay-ticks: 5
+  capture-accent-3:
+    sound: ''
+    volume: 0.0
+    pitch: 1.0
+    delay-ticks: 0
+  lost:
+    sound: 'minecraft:block.note_block.bass'
+    volume: 0.35
+    pitch: 0.8
+  # The victory sound, "Triumph": a bell arpeggio climbs a C major chord into the advancement fanfare and a
+  # firework burst. Each note plays delay-ticks after the win. Hear it with /ekoth sound victory.
+  # Set "victory: []" to use the older four win slots below instead.
+  victory:
+    - { sound: 'minecraft:block.note_block.bell', volume: 0.45, pitch: 0.707, delay-ticks: 0 }
+    - { sound: 'minecraft:block.note_block.harp', volume: 0.35, pitch: 0.707, delay-ticks: 0 }
+    - { sound: 'minecraft:block.note_block.bell', volume: 0.45, pitch: 0.891, delay-ticks: 3 }
+    - { sound: 'minecraft:block.note_block.bell', volume: 0.45, pitch: 1.059, delay-ticks: 6 }
+    - { sound: 'minecraft:block.note_block.bell', volume: 0.5, pitch: 1.414, delay-ticks: 9 }
+    - { sound: 'minecraft:block.note_block.pling', volume: 0.4, pitch: 1.414, delay-ticks: 9 }
+    - { sound: 'minecraft:ui.toast.challenge_complete', volume: 0.6, pitch: 1.0, delay-ticks: 12 }
+    - { sound: 'minecraft:entity.firework_rocket.large_blast', volume: 0.5, pitch: 1.0, delay-ticks: 12 }
+    - { sound: 'minecraft:entity.firework_rocket.twinkle', volume: 0.45, pitch: 1.0, delay-ticks: 17 }
+    - { sound: 'minecraft:block.note_block.bell', volume: 0.5, pitch: 1.782, delay-ticks: 22 }
+    - { sound: 'minecraft:block.amethyst_block.chime', volume: 0.5, pitch: 1.0, delay-ticks: 22 }
+  # Older victory sound, used only when victory is empty.
+  win:
+    sound: 'minecraft:block.note_block.bell'
+    volume: 0.45
+    pitch: 0.75
+    delay-ticks: 0
+  win-accent:
+    sound: 'minecraft:entity.player.levelup'
+    volume: 0.55
+    pitch: 1.0
+    delay-ticks: 3
+  win-accent-2:
+    sound: 'minecraft:block.note_block.bell'
+    volume: 0.38
+    pitch: 1.0
+    delay-ticks: 8
+  win-accent-3:
+    sound: 'minecraft:block.note_block.bell'
+    volume: 0.42
+    pitch: 1.25
+    delay-ticks: 13
 
 general:
   timezone: "America/New_York"
@@ -24,6 +148,34 @@ schedule:
     - "00:00"
     - "08:00"
     - "16:00"
+  # Optional exclusive calendar. When enabled, these local times supersede schedule.times,
+  # all per-arena schedules and blitz.start-times. See docs/weekly-rotation.md before opting in.
+  weekly:
+    enabled: false
+    normal-from: ""
+    blitz-from: ""
+    times: []
+    normal-arenas: []
+    # Optional for one guild-capable Conquest arena. Keep this integer stable across restarts.
+    # normal-mode-seed: 94173021
+    allow-moving: false
+    # OFF keeps per-round selection. SOLO or GUILD fixes the whole series to that mode
+    # and opts into one launch-scoped Blitz Pioneer. Review docs/blitz-pioneer.md first.
+    blitz-pioneer-mode: "OFF"
+  # Blitz: short KOTH rounds back to back, each in the next arena of the rotation.
+  # Rounds start at fixed slots (start + round x (round-seconds + break-seconds)), so a round
+  # that is captured early still waits for its slot. Only the first round gets the pre-start warning.
+  # Needs schedule.enabled. Rewards and protections are the arena's own.
+  blitz:
+    enabled: false
+    days: [SATURDAY, SUNDAY]
+    start-times: ["18:00"]
+    rounds: 4
+    round-seconds: 300
+    capture-seconds: 60
+    break-seconds: 60
+    # Arena IDs in rotation order. Empty uses every enabled arena.
+    arenas: []
 
 flares:
   enabled: true
@@ -45,11 +197,92 @@ reminders:
 discord:
   enabled: false
   webhook-url: ""
+  # Optional quoted role ID. Only public start announcements ping this role.
+  start-role-id: ""
   pre-start-ping-minutes: 10
   live-update-seconds: 60
+  # Live status edits one message per event, including its final result.
+  # Results post separately only when no live message can be finalized.
+  # Plain-text placeholders: {arena}, {location}, {capper}, {winner}, {time_left},
+  # {status}, {reason}, {minutes}, {event_id}. Discord supports Markdown and emojis.
+  # Hex colors must be quoted. Empty fields: [] removes fields; omitted keys use defaults.
+  embeds:
+    pre-start:
+      enabled: true
+      title: "⏰ KOTH Starting Soon"
+      description: ""
+      color: "#F39C12"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
+        - {name: "Starts In", value: "{minutes} minute(s)", inline: true}
+    start:
+      enabled: true
+      title: "🔥 KOTH Started!"
+      description: ""
+      color: "#3498DB"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
+        - {name: "Location", value: "{location}", inline: true}
+    live:
+      enabled: true
+      title: "🏆 KOTH — {arena}"
+      description: ""
+      color: "#F1C40F"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
+        - {name: "Currently Capped By", value: "{capper}", inline: true}
+        - {name: "Time Left", value: "{time_left}", inline: true}
+        - {name: "Status", value: "{status}"}
+    winner:
+      enabled: true
+      title: "🎉 KOTH Captured!"
+      description: ""
+      color: "#2ECC71"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
+        - {name: "Captured By", value: "{winner}", inline: true}
+        - {name: "Result", value: "{winner} captured {arena}!"}
+    cancelled:
+      enabled: true
+      title: "🛑 KOTH Cancelled"
+      description: ""
+      color: "#E67E22"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
+        - {name: "Reason", value: "{reason}"}
+    no-winner:
+      enabled: true
+      title: "⌛ KOTH Ended — No Winner"
+      description: "{arena} ended without a winner."
+      color: "#95A5A6"
+      timestamp: true
+      fields:
+        - {name: "KOTH", value: "{arena}", inline: true}
 
 display:
   zone-border: true
+  bossbar: true
+  actionbar: true
+  hologram: false
+  scoreboard: false
+  # Moving KOTH: light up the edge of the capture square in the floor as it moves. Client-side only;
+  # the world is never changed and the real blocks return when the KOTH ends.
+  moving-floor: true
+  # When a KOTH goes live: a title on screen, a low two-tone call with thunder, and a burst of light on the point.
+  # Only players following the event (or at the arena) see and hear it; nothing is damaged.
+  start-title: true
+  start-effects: true
+  # Banners in an arena fly the design of the guild that last won there, until another guild wins it.
+  # Solo wins, private tests and withheld wins leave the champion in place.
+  champion-banners: true
+  bossbar-color: RED
+  bossbar-overlay: PROGRESS
+  bossbar-title: "" # Blank uses lang/en_US.yml; MiniMessage placeholders koth_name, capper, time, contested.
 
 rules:
   defaults:
@@ -68,7 +301,14 @@ rules:
 
 arenas:
   capture:
+    # Optional visible name. Blank shows the arena ID with a capital first letter ("Capture"). Up to 64 visible characters.
+    # Colors &c / &#FFAA00, legacy decorations and emojis are supported; e.g. "&#FFAA00&lSummit 🏆".
+    display-name: ""
     enabled: true
+    keep-inventory: false
+    keep-experience: true
+    # Empty means use rewards.<family>. Set a separate family for lower-risk payouts.
+    reward-family: ""
     family: "capture"
     world: "world"
     worldguard-region: ""
@@ -76,17 +316,22 @@ arenas:
     protected-region:
       corner-1: { x: -32.0, y: -64.0, z: -32.0 }
       corner-2: { x: 32.0, y: 320.0, z: 32.0 }
+    # The capture area is the shape the outline draws, reaching radius blocks out from the centre.
+    # capture-shape: "square" (corners included) or "circle". Pick the one that matches the arena's build.
     radius: 5.0
+    capture-shape: "square"
     duration-seconds: 900
     capture-seconds: 120
     leave-behavior: "RESET"
     decay-per-second: 1.0
     ignore-factions: false
     contest-when-multiple-cappers: true
+    # true: allied guilds on the point fight as one side. They don't contest each other, an ally's presence keeps
+    # the holder's capture going, and only the guild that holds the point wins. false: allies contest like anyone else.
+    allies-help: false
     flares-must-be-placed-on-cap: true
     schedule: []
-    rewards:
-      - "bank 500"
+    rewards: []
     chanced-rewards:
       "20.0": "bank 50"
   moving:
@@ -126,13 +371,75 @@ arenas:
       2: 1.5
       3: 2.0
 
+# Raw gold per win. Guild wins deposit into the guild bank; solo wins go to the player's balance.
+# Keep-inventory arenas use keep-inventory unless they set their own reward-family.
 rewards:
   capture:
     solo-vault-money: 0.0
-    guild-vault-money: 0.0
+    guild-vault-money: 500.0
+  keep-inventory:
+    solo-vault-money: 0.0
+    guild-vault-money: 250.0
   moving:
     solo-vault-money: 0.0
-    guild-vault-money: 0.0
+    guild-vault-money: 750.0
   conquest:
     solo-vault-money: 0.0
-    guild-vault-money: 0.0
+    guild-vault-money: 1000.0
+
+# Concurrent public events require nonoverlapping native arenas; private tests remain exclusive.
+events:
+  max-concurrent: 1
+
+# Arenas that build themselves when a KOTH starts. Record with /ekoth build <arena> base, build the
+# full form, then /ekoth build <arena> save. The recorded blocks rise layer by layer when an event
+# starts there and come down in reverse when it ends. The blocks are real; a journal under
+# arena-builds/active/ puts the base form back on the next start if the server stops mid-event.
+arena-build:
+  enabled: true
+  build-seconds: 4
+  teardown-seconds: 3
+  preview-seconds: 10
+  # Recorded region: the arena's protection region (or its zone plus margin), from below to above
+  # the capture point.
+  below: 8
+  above: 24
+  margin: 16
+  max-blocks: 20000
+  max-scan-blocks: 2000000
+  # After a KOTH is won, the built arena stands this long under the victors' banners before it comes down.
+  victory-hold-seconds: 8
+
+# Inclusive local date; leave blank until a season has been selected.
+leaderboards:
+  season-start: ""
+  # Enthusia-Pack leaderboard art in the /ekoth leaderboard dialog: auto (when Nexo is installed), on or off.
+  dialog-art: auto
+  # Arm before the first real match, after checking the server's history. Never backfills prior wins.
+  # Recognition only: the first guild and solo winners are pinned to their respective lifetime boards.
+  server-firsts: false
+
+# Unreleased preview: both Crown sections are inert even if changed to enabled.
+# Future activation requires a separately reviewed build and complete provider verification.
+# Crown progress starts at cutover (an ISO-8601 UTC instant); finals also require consent.
+crown-quest:
+  enabled: false
+  revision: ""
+  cutover: ""
+  wins: 0
+  scoring-seconds: 0
+  distinct-days: 0
+  # Exact solo schedule ID from /ekoth schedule. Requires an advance warning.
+  first-final-occurrence: ""
+
+# Recovery remains disabled until thresholds, special occurrences and provider support are verified on TEST.
+crown-recovery:
+  enabled: false
+  revision: test-v1
+  inactivity-seconds: 0
+  minimum-opportunities: 0
+  minimum-announcement-seconds: 0
+  # Explicitly choose true or false before activation; unset prevents recovery awards.
+  require-quest: unset
+  activity-occurrences: []
+  recovery-occurrences: []

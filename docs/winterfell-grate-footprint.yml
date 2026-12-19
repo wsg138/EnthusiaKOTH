@@ -1,0 +1,21 @@
+# Inactive merge fragment for the verified WinterFell layout only.
+# Preserve the existing protected region, vertical bounds, event rules and prizes.
+# No build/paste/restore: protect the nearby Peppermint Hunt.
+# Verify exact snow and copper positions in the installed arena before applying.
+# Center X/Z on the middle block (.5, .5) and retain the verified radius of 7.
+# Rows run north to south. Within each row X increases from left to right.
+# The mask excludes the oxidized copper grates. The outline traces their inner edge.
+arenas:
+  koth2:
+    capture-footprint:
+      - "....###...."
+      - "..#######.."
+      - ".#########."
+      - ".#########."
+      - "###########"
+      - "###########"
+      - "###########"
+      - ".#########."
+      - ".#########."
+      - "..#######.."
+      - "....###...."

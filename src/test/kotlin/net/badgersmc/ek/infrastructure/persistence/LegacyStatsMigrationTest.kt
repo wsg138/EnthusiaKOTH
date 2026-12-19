@@ -196,7 +196,7 @@ class LegacyStatsMigrationTest {
         failed.init()
         assertEquals(5, failed.totalWins(key))
 
-        failed.incrementWin(key, "capture-arena")
+        failed.recordWin(java.util.UUID.randomUUID(), key, "capture-arena", java.time.Instant.EPOCH)
         assertEquals(6, failed.totalWins(key))
         assertEquals(4, failed.familyWins(key, "capture"))
         failed.shutdown()
@@ -225,7 +225,7 @@ class LegacyStatsMigrationTest {
         repository.init()
 
         assertEquals(3, repository.kothWins(key, "capture-arena"))
-        repository.incrementWin(key, "capture-arena")
+        repository.recordWin(java.util.UUID.randomUUID(), key, "capture-arena", java.time.Instant.EPOCH)
         assertEquals(4, repository.kothWins(key, "capture-arena"))
         assertEquals(3, repository.kothWins(key, "another-capture-arena"))
         repository.shutdown()
@@ -260,7 +260,7 @@ class LegacyStatsMigrationTest {
         val repository = SqlStatsRepository(source, familyResolver = { "capture" }, legacyStatsFile = file)
         repository.init()
         assertEquals(7, repository.kothWins(key, "capture-arena"))
-        repository.incrementWin(key, "capture-arena")
+        repository.recordWin(java.util.UUID.randomUUID(), key, "capture-arena", java.time.Instant.EPOCH)
         assertEquals(8, repository.kothWins(key, "capture-arena"))
         repository.shutdown()
     }

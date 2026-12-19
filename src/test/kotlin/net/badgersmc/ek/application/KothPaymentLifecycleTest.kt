@@ -33,12 +33,16 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 class KothPaymentLifecycleTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var payoutDirectory: java.io.File
+    private fun payoutJournal() = net.badgersmc.ek.infrastructure.persistence.SqlLegacyRewardJournal(
+        org.sqlite.SQLiteDataSource().apply { url="jdbc:sqlite:${payoutDirectory.resolve("payouts.db")}" }).also { it.init() }
     private val now = Instant.parse("2026-08-06T12:00:00Z")
 
     @BeforeEach
     fun mockBukkit() {
         mockkStatic(Bukkit::class)
         every { Bukkit.getOnlinePlayers() } returns mutableListOf()
+        every { Bukkit.getConsoleSender() } returns mockk(relaxed = true)
         every { Bukkit.broadcast(any<Component>()) } returns 0
         every { Bukkit.getWorld(any<String>()) } returns null
     }
@@ -180,6 +184,10 @@ class KothPaymentLifecycleTest {
 
         assertNull(service.activeEvent)
         assertEquals(listOf(eventId), terminated)
+        val receipt = payoutJournal().outstanding(0).single()
+        assertEquals(eventId.toString(), receipt.event)
+        assertEquals("REVIEW", receipt.state)
+        assertEquals("say Winner", receipt.payload)
     }
 
     @Test
@@ -225,6 +233,7 @@ class KothPaymentLifecycleTest {
             queueStore = InMemoryEventQueueStore(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
             logger = { _, _ -> },
+            legacyRewards = payoutJournal(),
             eventTerminated = eventTerminated,
         )
     }

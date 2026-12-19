@@ -18,6 +18,36 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class StartServiceTest {
+    @Test fun `ordinary grants and a legacy flare alone cannot start or take payment`() {
+        val economy = FakeEconomy(50.0)
+        val starts = mutableListOf<EventKind>()
+        val service = service(economy, config(basicCost=5.0)) { _, kind, _, _ -> starts += kind; true }
+        val actor = StartActor(playerId, canUseFlare=true)
+        for (source in listOf(StartSource.PLAYER_COMMAND, StartSource.GUI, StartSource.FLARE)) {
+            val result = service.start(request(source).copy(actor=actor))
+            assertEquals(StartFailure.NO_PERMISSION, (result as StartResult.Rejected).failure)
+        }
+        assertEquals(0, economy.withdrawals)
+        assertTrue(starts.isEmpty())
+        assertInstanceOf(StartResult.Started::class.java,
+            service.start(request(StartSource.FLARE).copy(actor=actor.copy(canStartBasic=true))))
+        assertEquals(listOf(EventKind.FLARE), starts)
+    }
+    @Test
+    fun `readiness failure happens before paid withdrawal or event startup`() {
+        val calls=mutableListOf<String>()
+        val economy=object:PlayerEconomy {
+            override fun isAvailable():Boolean { calls.add("economy"); return true }
+            override fun balance(playerId:UUID)=100.0
+            override fun withdraw(playerId:UUID,amount:Double):Boolean { calls.add("withdraw"); return true }
+            override fun deposit(playerId:UUID,amount:Double)=true
+        }
+        val service=StartService({config(basicCost=5.0)},{true},{false},economy,
+            EventStarter { _,_,_,_ -> calls.add("start"); true },{_,_->},rewardedStartIssues={ listOf("Unknown reward definition") })
+        val result=service.start(StartRequest(StartActor(UUID.randomUUID(),canStartBasic=true),arena,StartSource.PLAYER_COMMAND))
+        assertEquals(StartFailure.START_FAILED,(result as StartResult.Rejected).failure)
+        assertTrue(calls.isEmpty())
+    }
     @Test
     fun `paid start is journaled before withdrawal and charged before event start`() {
         val calls = mutableListOf<String>()

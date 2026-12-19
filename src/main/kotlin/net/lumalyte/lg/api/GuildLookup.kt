@@ -6,6 +6,7 @@ package net.lumalyte.lg.api
 import java.util.UUID
 
 interface GuildLookup {
+    fun getActiveAllianceGraph(): Map<UUID, Set<UUID>>? = null
     fun getPlayerGuildIds(playerId: UUID): Set<UUID>
     fun getGuild(guildId: UUID): GuildSummary?
     fun getAllGuilds(): List<GuildSummary>
@@ -16,6 +17,8 @@ interface GuildLookup {
     fun getBankBalance(guildId: UUID): Long
     fun bankWithdraw(guildId: UUID, actorId: UUID, amount: Long, reason: String): Boolean
     fun bankDeposit(guildId: UUID, actorId: UUID, amount: Long, reason: String): Boolean
+    fun systemBankWithdraw(guildId: UUID, amount: Long, reason: String): Boolean = false
+    fun systemBankDeposit(guildId: UUID, amount: Long, reason: String): Boolean = false
 }
 
 data class GuildSummary(

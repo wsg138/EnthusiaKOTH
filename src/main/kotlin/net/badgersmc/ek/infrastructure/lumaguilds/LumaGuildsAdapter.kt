@@ -11,7 +11,7 @@ import java.util.*
 /**
  * Direct API adapter for LumaGuilds.
  * GuildLookup is registered in Bukkit's ServicesManager by LumaGuilds on enable.
- * No reflection — purely Bukkit ServiceManager + compile-time API.
+ * No reflection â€” purely Bukkit ServiceManager + compile-time API.
  *
  * All methods return Kotlin nullable types (not Java Optional) for idiomatic use.
  */
@@ -34,6 +34,23 @@ class LumaGuildsAdapter {
 
     fun isAvailable(): Boolean = lookup != null
 
+    fun playerGuildIds(playerId: UUID): Set<UUID> = lookup?.getPlayerGuildIds(playerId) ?: emptySet()
+
+    /** Null distinguishes old/unavailable providers from a known alliance-free roster. */
+    fun allianceGraph(): Map<UUID, Set<UUID>>? = try {
+        lookup?.getActiveAllianceGraph()?.mapValues { it.value.toSet() }
+    } catch (_: LinkageError) { null }
+
+    fun protectionRoster(): net.badgersmc.ek.application.ProtectionRoster? {
+        val lk = lookup ?: return null
+        val graph = allianceGraph() ?: return null
+        val memberships = mutableMapOf<UUID, MutableSet<UUID>>()
+        graph.keys.forEach { guild -> lk.getGuildMemberIds(guild).forEach { player ->
+            memberships.getOrPut(player) { mutableSetOf() }.add(guild)
+        } }
+        return net.badgersmc.ek.application.ProtectionRoster(graph, memberships.mapValues { it.value.toSet() })
+    }
+
     fun playerGuildId(player: Player): UUID? {
         val lk = lookup ?: return null
         val ids = lk.getPlayerGuildIds(player.uniqueId)
@@ -55,6 +72,10 @@ class LumaGuildsAdapter {
             else guild.name ?: guildId.toString().take(8)
     }
 
+    /** Stable guild name for constrained UI, independent of the styled tag. */
+    fun guildHudName(guildId: UUID): String? =
+        lookup?.getGuild(guildId)?.name?.takeIf { it.isNotBlank() }
+
     /** Returns just the tag, or the name if no tag, or null. */
     fun guildTag(guildId: UUID): String? {
         val lk = lookup ?: return null
@@ -67,18 +88,28 @@ class LumaGuildsAdapter {
 
     fun depositToVault(guildId: UUID, amount: Double, reason: String): Boolean {
         val lk = lookup ?: return false
-        if (!amount.isFinite() || amount <= 0.0 || amount > Long.MAX_VALUE.toDouble()) return false
+        if (!amount.isFinite() || amount <= 0.0 || amount > Int.MAX_VALUE.toDouble()) return false
         val units = amount.toLong()
         if (units.toDouble() != amount) return false
-        return lk.bankDeposit(guildId, guildId, units, reason)
+        return systemBankCall { lk.systemBankDeposit(guildId, units, reason) }
     }
 
     fun withdrawFromVault(guildId: UUID, amount: Double, reason: String): Boolean {
         val lk = lookup ?: return false
-        if (!amount.isFinite() || amount <= 0.0 || amount > Long.MAX_VALUE.toDouble()) return false
+        if (!amount.isFinite() || amount <= 0.0 || amount > Int.MAX_VALUE.toDouble()) return false
         val units = amount.toLong()
         if (units.toDouble() != amount) return false
-        return lk.bankWithdraw(guildId, guildId, units, reason)
+        return systemBankCall { lk.systemBankWithdraw(guildId, units, reason) }
+    }
+
+    // Old provider/API combinations cannot safely fall back to player banking:
+    // that path checks personal permissions and transfers a player's wallet.
+    private fun systemBankCall(operation: () -> Boolean): Boolean = try {
+        operation()
+    } catch (_: NoSuchMethodError) {
+        false
+    } catch (_: AbstractMethodError) {
+        false
     }
 
     fun getBalance(guildId: UUID): Long {
@@ -92,8 +123,28 @@ class LumaGuildsAdapter {
         return memberIds.mapNotNull { Bukkit.getPlayer(it) }
     }
 
+    /**
+     * The guild's banner design, or null when it has none, or when this LumaGuilds build has no visual lookup.
+     * Looked up each time, so a guild that changes its banner flies the new one at its next KOTH.
+     */
+    fun guildBanner(guildId: UUID): net.badgersmc.ek.application.BannerDesign? = try {
+        Bukkit.getServicesManager().load(net.lumalyte.lg.api.GuildVisualLookup::class.java)
+            ?.getGuildVisual(guildId)?.banner
+            ?.let { banner -> net.badgersmc.ek.application.BannerDesign(banner.baseColor, banner.patterns.map {
+                net.badgersmc.ek.application.BannerDesign.Layer(it.type, it.color)
+            }) }
+    } catch (_: LinkageError) {
+        null
+    }
+
     fun getGuildSummary(guildId: UUID): GuildSummary? {
         val lk = lookup ?: return null
         return lk.getGuild(guildId)
     }
+}
+
+/** Do not substitute a guild tag or raw UUID when a name lookup fails. */
+internal fun LumaGuildsAdapter.winnerName(team: TeamId): String? = when (team.mode) {
+    TeamMode.GUILD -> getGuildSummary(team.id)?.takeIf { it.id == team.id }?.name
+    TeamMode.SOLO -> Bukkit.getPlayer(team.id)?.name ?: Bukkit.getOfflinePlayer(team.id).name
 }

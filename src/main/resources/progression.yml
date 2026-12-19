@@ -1,0 +1,69 @@
+# Inactive until TEST. Enabling also requires reward-protection.enabled in config.yml.
+enabled: false
+# Fixed EVENT pool, divided among qualifying contributors. No legacy reward commands
+# run when enabled=true. Money uses cents (100 cents = one currency unit).
+# Optional, separate tag-only companion: keep enabled=false to retain the normal prize.
+# Requires verified reward protection, public KOTH matches and matching EnthusiaTags collection.
+# Do not activate on the manually started opener. See docs/cosmetic-track.md.
+cosmetic-track: false
+# Requires cosmetic-track. Separate Solo and Guild milestones, vanilla prizes and one victory roll.
+split-vanilla-rewards: false
+# DISTINCT keeps the existing 1/2/3-hill rules. SHARED pools protected public
+# wins across any eligible arena (one hill suffices). No change to other gates.
+# Applies only to the optional cosmetic track; no grants on reload or opt-in.
+cosmetic-arena-scope: DISTINCT
+pool-cents: 0
+package-units: 0
+contribution-percent: 10.0
+minimum-scoring-seconds: 120
+minimum-opposition-seconds: 120
+# Optional observed membership-age gate; unknown history fails closed when nonzero.
+minimum-roster-age-seconds: 0
+# Optional server-controlled command, never auto-replayed after uncertain dispatch.
+# Requires a supported guild XP command verified in TEST. {GUILD_UUID} only.
+guild-xp-command: ''
+packages: {}
+# Draft difficulty: ALL metrics required, public protected victories only.
+# Empty tag/definition values mean no physical/cosmetic reward is issued.
+challenges:
+  contender:
+    wins: 5
+    opponents: 3
+    arenas: 2
+    days: 3
+    seconds: 1800
+    tag: ''
+  veteran:
+    wins: 25
+    opponents: 10
+    arenas: 3
+    days: 14
+    seconds: 10800
+    tag: ''
+  # Crown of Sorrow is a future quest, excluded from the first KOTH release.
+  # Preserve this legacy ID and values for saved-policy compatibility.
+  sovereign_crown:
+    wins: 150
+    opponents: 35
+    arenas: 4
+    days: 45
+    seconds: 64800
+    tag: ''
+    lore-definition: ''
+    exclusive: true
+# Optional enforcement remains disabled until TEST calibration.
+integrity:
+  require-contest: false
+  minimum-control-changes: 1
+  minimum-opposing-score-seconds: 30
+  minimum-reciprocal-combat-seconds: 10
+  hold-suspicious: false
+  pattern-window-hours: 24
+  pattern-minimum-matches: 3
+  # Zero means unlimited; UTC completion day, reservations count before redemption.
+  player-daily-cents: 0
+  player-daily-units: 0
+  side-daily-cents: 0
+  side-daily-units: 0
+  require-readiness: false
+  accepted-arenas: []

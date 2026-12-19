@@ -15,6 +15,12 @@ class StartService(
     private val starter: EventStarter,
     private val logError: (String, Throwable?) -> Unit,
     private val paymentJournal: PaymentJournal = NoopPaymentJournal,
+    private val clock: java.time.Clock = java.time.Clock.systemUTC(),
+    private val cooldowns: StartCooldownStore = InMemoryStartCooldownStore(),
+    private val arenaConflict: ((KothArena) -> Boolean)? = null,
+    private val protectionReady: (TeamMode) -> Boolean = { false },
+    private val onlineTeamCount: (TeamMode) -> Int = { 0 },
+    private val rewardedStartIssues: (KothArena) -> List<String> = { emptyList() },
 ) {
     private val gate = ReentrantLock()
 
@@ -34,19 +40,69 @@ class StartService(
         }
     }
 
+    private fun guardedPlayerStart(request: StartRequest, cfg: EnthusiaKothConfig, start: () -> StartResult): StartResult {
+        val issues = runCatching { rewardedStartIssues(requireNotNull(request.arena)) }.getOrElse {
+            logError("Cannot establish rewarded KOTH readiness", it)
+            return StartResult.Rejected(StartFailure.START_FAILED)
+        }
+        if (issues.isNotEmpty()) {
+            logError("Rewarded KOTH start blocked: ${issues.joinToString("; ")}", null)
+            return StartResult.Rejected(StartFailure.START_FAILED)
+        }
+        val policy = cfg.fairness
+        if (cfg.rewardProtection.enabled) {
+            val mode = if (request.arena?.ignoreFactions == true) TeamMode.SOLO else request.teamMode
+            if (!runCatching { protectionReady(mode) }.getOrDefault(false)) return StartResult.Rejected(StartFailure.START_FAILED)
+        }
+        if (policy.minimumOnlineTeams > 0) {
+            val count = try { onlineTeamCount(if (request.arena?.ignoreFactions == true) TeamMode.SOLO else request.teamMode) }
+            catch (error: Throwable) {
+                logError("Cannot establish online KOTH team count", error)
+                return StartResult.Rejected(StartFailure.START_FAILED)
+            }
+            if (count < policy.minimumOnlineTeams) return StartResult.Rejected(StartFailure.INSUFFICIENT_TEAMS)
+        }
+        if (policy.starterCooldownSeconds <= 0) return start()
+        val player = request.actor.playerId ?: return StartResult.Rejected(StartFailure.PLAYER_REQUIRED)
+        val now = clock.instant()
+        val previous = try { cooldowns.until(player) } catch (error: Throwable) {
+            logError("Cannot establish KOTH starter cooldown", error)
+            return StartResult.Rejected(StartFailure.COOLDOWN_STATE_FAILED)
+        }
+        if (previous != null && now.isBefore(previous)) return StartResult.Rejected(StartFailure.STARTER_COOLDOWN)
+        if (!saveCooldown(player, now.plusSeconds(policy.starterCooldownSeconds.toLong()))) {
+            return StartResult.Rejected(StartFailure.COOLDOWN_STATE_FAILED)
+        }
+        var accepted = false
+        try {
+            val result = start()
+            accepted = result is StartResult.Started
+            return result
+        } finally {
+            if (!accepted && !saveCooldown(player, previous)) logError("Failed to release KOTH cooldown reservation for $player; cooldown remains conservative", null)
+        }
+    }
+
+    private fun saveCooldown(player: UUID, until: java.time.Instant?): Boolean = try {
+        cooldowns.set(player, until)
+    } catch (error: Throwable) {
+        logError("Cannot persist KOTH starter cooldown for $player", error)
+        false
+    }
+
     private fun startAdministrative(request: StartRequest, arena: KothArena, cfg: EnthusiaKothConfig): StartResult {
         if (!request.actor.isConsole && !request.actor.isAdmin) return StartResult.Rejected(StartFailure.NO_PERMISSION)
         if (!cfg.locks.state.allows(EventKind.ADMIN)) return StartResult.Rejected(StartFailure.LOCKED)
-        if (hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
+        if (arenaConflict?.invoke(arena) ?: hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
         return attemptStart(arena, EventKind.ADMIN, 0, null, request.teamMode)
     }
 
     private fun startFlare(request: StartRequest, arena: KothArena, cfg: EnthusiaKothConfig): StartResult {
         if (!cfg.flares.enabled) return StartResult.Rejected(StartFailure.FEATURE_DISABLED)
-        if (!request.actor.canUseFlare) return StartResult.Rejected(StartFailure.NO_PERMISSION)
+        if (!request.actor.canUseFlare || !request.actor.hasStartTier) return StartResult.Rejected(StartFailure.NO_PERMISSION)
         if (!cfg.locks.state.allows(EventKind.FLARE)) return StartResult.Rejected(StartFailure.LOCKED)
-        if (hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
-        return attemptStart(arena, EventKind.FLARE, 0, null, request.teamMode)
+        if (arenaConflict?.invoke(arena) ?: hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
+        return guardedPlayerStart(request, cfg) { attemptStart(arena, EventKind.FLARE, 0, null, request.teamMode) }
     }
 
     private fun startPaid(request: StartRequest, arena: KothArena, cfg: EnthusiaKothConfig): StartResult {
@@ -57,15 +113,27 @@ class StartService(
         // Permission grants access to a tier; it must never silently select the more expensive tier.
         val tier = request.tier ?: StartTier.BASIC
         val permitted = when (tier) {
-            StartTier.BASIC -> request.actor.canStartBasic || request.actor.canStartAdvanced
+            StartTier.BASIC -> request.actor.hasStartTier
             StartTier.ADVANCED -> request.actor.canStartAdvanced
         }
         if (!permitted) return StartResult.Rejected(StartFailure.NO_PERMISSION)
 
         val kind = if (request.source == StartSource.GUI) EventKind.GUI else EventKind.PLAYER_COMMAND
         if (!cfg.locks.state.allows(kind)) return StartResult.Rejected(StartFailure.LOCKED)
-        if (hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
+        if (arenaConflict?.invoke(arena) ?: hasConflictingEvent()) return StartResult.Rejected(StartFailure.ALREADY_ACTIVE)
 
+        return guardedPlayerStart(request, cfg) { chargeAndStart(request, arena, cfg, playerId, tier, kind) }
+    }
+
+    private fun chargeAndStart(
+        request: StartRequest,
+        arena: KothArena,
+        cfg: EnthusiaKothConfig,
+        playerId: UUID,
+        tier: StartTier,
+        kind: EventKind,
+    ): StartResult {
+        val manual = cfg.manualStart
         val cost = when (tier) {
             StartTier.BASIC -> manual.basicCost
             StartTier.ADVANCED -> manual.advancedCost
@@ -218,7 +286,9 @@ data class StartActor(
     val canStartBasic: Boolean = false,
     val canStartAdvanced: Boolean = false,
     val canUseFlare: Boolean = false,
-)
+) {
+    val hasStartTier: Boolean get() = canStartBasic || canStartAdvanced
+}
 
 enum class StartSource { PLAYER_COMMAND, GUI, FLARE, ADMIN_COMMAND, CONSOLE }
 enum class StartTier { BASIC, ADVANCED }
@@ -240,6 +310,9 @@ enum class StartFailure {
     PAYMENT_JOURNAL_FAILED,
     REFUND_FAILED,
     CONCURRENT_REQUEST,
+    STARTER_COOLDOWN,
+    INSUFFICIENT_TEAMS,
+    COOLDOWN_STATE_FAILED,
 }
 
 sealed interface StartResult {
